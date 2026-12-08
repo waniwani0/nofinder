@@ -69,9 +69,10 @@
     position:fixed;top:50%;left:50%;
     transform-origin:center;transform:translate(-50%,-50%);
   }
-  /* the sensor stays upright while its housing turns — but only when the
-     camera handed us a frame it did not orient itself */
-  .feed.upright{transform:rotate(-90deg)}
+  /* The frame arrives a half turn from the world: the housing's own quarter
+     turn, plus the quarter the camera applies before handing it over. Put it
+     back. A half turn leaves the shape alone, so the hole stays filled. */
+  .feed.upright{transform:rotate(180deg)}
 
   /* ============ the camera ============
      One photograph of the body, scaled to fit. Everything else is positioned
