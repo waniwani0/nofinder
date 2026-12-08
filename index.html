@@ -73,7 +73,7 @@
      on which way the phone is really being held, so the angle is set from the
      tilt sensor at run time, not here. A quarter turn would leave the hole
      short on one side, so the picture is enlarged a little to cover it. */
-  .feed.turnback{transform-origin:center;will-change:transform}
+  .feed{transform-origin:center}
 
   /* ============ the camera ============
      One photograph of the body, scaled to fit. Everything else is positioned
@@ -401,13 +401,21 @@
 
      Until the sensor answers (or if it is refused) nothing is turned, which is
      how the camera behaved before it could turn at all. */
+  var turn = document.createElement("canvas");   /* standing the frame up */
+  var tctx = turn.getContext("2d");
+
   var worldUp = null;        /* degrees clockwise from the top of the screen */
 
   function snap90(a){ return ((Math.round(a / 90) * 90) % 360 + 360) % 360; }
 
+  /* how far the picture is turned back — the finder and the shutter both
+     ask this, so what is kept is what was seen */
+  function pictureTurn(){
+    return (turned && worldUp !== null) ? snap90(worldUp - 90) : 0;
+  }
+
   function syncFeed(){
-    /* only while the housing is turned; held level the picture is already true */
-    var psi = (turned && worldUp !== null) ? snap90(worldUp - 90) : 0;
+    var psi = pictureTurn();
     var t = psi ? "rotate(" + psi + "deg) scale(1.08)" : "";
     video.style.transform = t;
     demoCv.style.transform = t;
@@ -930,6 +938,20 @@
         src = video;
       }
       if(!w || !h) throw new Error("no frame");
+
+      /* Stand the frame up the way the finder is showing it. */
+      var psi = pictureTurn();
+      if(psi){
+        var qw = (psi % 180) ? h : w, qh = (psi % 180) ? w : h;
+        if(turn.width !== qw){ turn.width = qw; turn.height = qh; }
+        else { tctx.clearRect(0, 0, qw, qh); }
+        tctx.save();
+        tctx.translate(qw / 2, qh / 2);
+        tctx.rotate(psi * Math.PI / 180);
+        tctx.drawImage(src, -w / 2, -h / 2, w, h);
+        tctx.restore();
+        src = turn; w = qw; h = qh;
+      }
 
       /* A landscape camera, so every frame is kept wide — and kept at the
          same shape. When a tall frame arrives, the middle is taken at the
