@@ -72,7 +72,7 @@
   /* The frame arrives a half turn from the world: the housing's own quarter
      turn, plus the quarter the camera applies before handing it over. Put it
      back. A half turn leaves the shape alone, so the hole stays filled. */
-  .feed.upright{transform:rotate(180deg)}
+  .feed.upright{transform:rotate(-90deg) scale(1.08)}
 
   /* ============ the camera ============
      One photograph of the body, scaled to fit. Everything else is positioned
@@ -390,11 +390,14 @@
        − the counter-turn on the feed (when the frame came back wide)
 
      Whatever the finder shows is what gets kept. They cannot drift apart. */
-  function feedCounterTurned(w, h){ return turned && w > h; }
+  /* When the housing turns, the picture must not turn with it. This does not
+     depend on the shape of the frame — the old test on that never came true
+     while the screen was locked, so the correction never ran. */
+  function feedCounterTurned(){ return turned; }
 
   function syncFeed(){
-    video.classList.toggle("upright", feedCounterTurned(video.videoWidth, video.videoHeight));
-    demoCv.classList.toggle("upright", feedCounterTurned(scene.width, scene.height));
+    video.classList.toggle("upright", feedCounterTurned());
+    demoCv.classList.toggle("upright", feedCounterTurned());
   }
 
   /* ---------- feedback ---------- */
