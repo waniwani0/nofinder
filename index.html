@@ -69,8 +69,9 @@
     position:fixed;top:50%;left:50%;
     transform-origin:center;transform:translate(-50%,-50%);
   }
-  /* the sensor stays upright while its housing turns */
-  html.rot .feed{transform:rotate(-90deg)}
+  /* the sensor stays upright while its housing turns — but only when the
+     camera handed us a frame it did not orient itself */
+  .feed.upright{transform:rotate(-90deg)}
 
   /* ============ the camera ============
      One photograph of the body, scaled to fit. Everything else is positioned
@@ -376,6 +377,25 @@
     }
   };
 
+  /* ---------- which way is up ----------
+     The camera hands over a frame lined up with the *interface*, which is not
+     the same thing as the way the phone is being held — lock the screen upright
+     and hold it sideways and the two are a quarter turn apart.
+
+     So rather than guess, work out how much the finder ends up turning the
+     frame, and have the shutter apply exactly that. The eye sees:
+
+         app's own turn (a quarter, when the app is on its side)
+       − the counter-turn on the feed (when the frame came back wide)
+
+     Whatever the finder shows is what gets kept. They cannot drift apart. */
+  function feedCounterTurned(w, h){ return turned && w > h; }
+
+  function syncFeed(){
+    video.classList.toggle("upright", feedCounterTurned(video.videoWidth, video.videoHeight));
+    demoCv.classList.toggle("upright", feedCounterTurned(scene.width, scene.height));
+  }
+
   /* ---------- feedback ---------- */
   function blackout(){
     video.classList.add("blackout");
@@ -404,7 +424,7 @@
       sat:1.05, contrast:0.30, fade:0.110,
       gamma:[1.00,1.00,1.00], gain:[1.00,1.00,1.00], lift:[0,0,0],
       split:{ r:[0.24,0.08,-0.18], g:[-0.07,-0.02,0.07], b:[-0.04,-0.02,0.05] },
-      grain:15, vignette:0.55, vigR:0.62,
+      grain:23, vignette:0.55, vigR:0.62,
       halation:{ amount:0.60, threshold:0.58, tint:[1.00,0.78,0.55] },
       leak:{ amount:0.30, tint:[255,55,70] },
       cool:{ amount:0.46, tint:[40,110,235], chance:0.95 },
@@ -412,7 +432,7 @@
     { id:"mono", name:"モノクロ",
       sat:0.00, contrast:0.46, fade:0.040,
       gamma:[1.00,1.00,1.00], gain:[1.00,1.00,1.00], lift:[0.020,0.019,0.017],
-      grain:21, vignette:0.34,
+      grain:30, vignette:0.34,
       halation:{ amount:0.22, threshold:0.76, tint:[1.00,1.00,1.00] } },
     { id:"blue", name:"夜明け",
       /* the hour before the sun: colour almost gone, blacks lifted until the
@@ -420,7 +440,7 @@
       sat:0.62, contrast:0.10, fade:0.200,
       gamma:[1.00,1.00,1.00], gain:[1.00,1.00,1.00], lift:[0,0,0],
       split:{ r:[-0.06,-0.05,-0.025], g:[-0.01,0.00,0.010], b:[0.085,0.060,0.030] },
-      grain:10, vignette:0.16, vigR:1,
+      grain:16, vignette:0.16, vigR:1,
       halation:{ amount:0.28, threshold:0.72, tint:[0.80,0.92,1.00] } },
     { id:"warm", name:"夕暮れ",
       /* the other half of the day: light low and long, everything running
@@ -428,7 +448,7 @@
       sat:0.95, contrast:0.26, fade:0.110,
       gamma:[1.00,1.00,1.00], gain:[1.00,1.00,1.00], lift:[0,0,0],
       split:{ r:[0.10,0.07,0.03], g:[0.01,0.02,0.01], b:[-0.10,-0.08,-0.05] },
-      grain:12, vignette:0.30, vigR:0.80,
+      grain:19, vignette:0.30, vigR:0.80,
       halation:{ amount:0.42, threshold:0.64, tint:[1.00,0.80,0.48] } },
     { id:"raw", name:"オリジナル",
       /* the quiet one: blacks lifted so they read as soft grey, colour pulled
@@ -436,7 +456,7 @@
       sat:0.82, contrast:0.12, fade:0.180,
       gamma:[1.00,1.00,1.00], gain:[1.00,1.00,1.00], lift:[0,0,0],
       split:{ r:[-0.02,0.02,0.035], g:[0.00,0.01,0.020], b:[0.045,0.00,-0.015] },
-      grain:9, vignette:0.18, vigR:1,
+      grain:14, vignette:0.18, vigR:1,
       halation:{ amount:0.30, threshold:0.70, tint:[1.00,0.88,0.75] } }
   ];
   var LONG_EDGE = 1600;   /* a compact film camera does not resolve more */
@@ -772,6 +792,7 @@
     ready = true;
     video.hidden = true;
     demoCv.hidden = false;
+    syncFeed();
     renderShutter();
     demoFrame();
   }
@@ -828,6 +849,7 @@
       stopDemo();
       clearNotice();
       ready = true;
+      syncFeed();
       renderShutter();
     }).catch(function(err){
       var name = err && err.name || "";
@@ -865,12 +887,14 @@
         src = video;
       }
       if(!w || !h) throw new Error("no frame");
-      /* Held upright, the sensor hands over a tall frame. This camera is a
-         landscape one, so take the wide band out of the middle rather than
-         saving something on its side. */
+
+      /* A landscape camera, so every frame is kept wide — and kept at the
+         same shape. When a tall frame arrives, the middle is taken at the
+         camera's own landscape proportions, so a photograph is the same
+         shape whichever way the phone happened to be held. */
       var sx = 0, sy = 0, sw = w, sh = h;
       if(h > w){
-        sh = Math.min(h, Math.round(w * 3 / 4));
+        sh = Math.max(1, Math.round(w * w / h));
         sy = Math.round((h - sh) / 2);
       }
       var look = currentLook();
@@ -1223,6 +1247,7 @@
     var el = $("#rot");
     turned = h > w;
     document.documentElement.classList.toggle("rot", turned);
+    syncFeed();
     el.style.width  = (turned ? h : w) + "px";
     el.style.height = (turned ? w : h) + "px";
     el.style.transform = "translate(-50%,-50%)" + (turned ? " rotate(90deg)" : "");
