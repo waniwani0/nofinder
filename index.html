@@ -69,10 +69,11 @@
     position:fixed;top:50%;left:50%;
     transform-origin:center;transform:translate(-50%,-50%);
   }
-  /* The frame arrives a half turn from the world: the housing's own quarter
-     turn, plus the quarter the camera applies before handing it over. Put it
-     back. A half turn leaves the shape alone, so the hole stays filled. */
-  .feed.upright{transform:rotate(-90deg) scale(1.08)}
+  /* The housing turns; the picture must not. How far to turn it back depends
+     on which way the phone is really being held, so the angle is set from the
+     tilt sensor at run time, not here. A quarter turn would leave the hole
+     short on one side, so the picture is enlarged a little to cover it. */
+  .feed.turnback{transform-origin:center;will-change:transform}
 
   /* ============ the camera ============
      One photograph of the body, scaled to fit. Everything else is positioned
@@ -390,15 +391,53 @@
        − the counter-turn on the feed (when the frame came back wide)
 
      Whatever the finder shows is what gets kept. They cannot drift apart. */
-  /* When the housing turns, the picture must not turn with it. This does not
-     depend on the shape of the frame — the old test on that never came true
-     while the screen was locked, so the correction never ran. */
-  function feedCounterTurned(){ return turned; }
+  /* ---------- which way is really up ----------
+     With the screen locked, the page cannot tell a phone held upright from one
+     held on its side: the viewport reads the same either way. Only the tilt
+     sensor knows. Read it, work out where the world's up lies on the screen,
+     and turn the picture by exactly that much less than the housing turned.
+
+       picture's turn  =  where up is  −  how far the housing turned
+
+     Until the sensor answers (or if it is refused) nothing is turned, which is
+     how the camera behaved before it could turn at all. */
+  var worldUp = null;        /* degrees clockwise from the top of the screen */
+
+  function snap90(a){ return ((Math.round(a / 90) * 90) % 360 + 360) % 360; }
 
   function syncFeed(){
-    video.classList.toggle("upright", feedCounterTurned());
-    demoCv.classList.toggle("upright", feedCounterTurned());
+    /* only while the housing is turned; held level the picture is already true */
+    var psi = (turned && worldUp !== null) ? snap90(worldUp - 90) : 0;
+    var t = psi ? "rotate(" + psi + "deg) scale(1.08)" : "";
+    video.style.transform = t;
+    demoCv.style.transform = t;
   }
+
+  function onTilt(e){
+    var g = e.accelerationIncludingGravity;
+    if(!g || g.x === null || g.x === undefined) return;
+    /* flat on a table: no up to speak of, so leave the last reading alone */
+    if(Math.abs(g.x) < 2.5 && Math.abs(g.y) < 2.5) return;
+    var next = snap90(Math.atan2(-g.x, -g.y) * 180 / Math.PI);
+    if(next !== worldUp){ worldUp = next; syncFeed(); }
+  }
+
+  var tiltAsked = false;
+  function askTilt(){
+    if(tiltAsked) return;
+    tiltAsked = true;
+    var DM = window.DeviceMotionEvent;
+    if(!DM) return;
+    if(typeof DM.requestPermission === "function"){
+      DM.requestPermission().then(function(r){
+        if(r === "granted") window.addEventListener("devicemotion", onTilt);
+      }).catch(function(){});
+    }else{
+      window.addEventListener("devicemotion", onTilt);
+    }
+  }
+  document.addEventListener("touchend", askTilt, { once:false });
+  document.addEventListener("click", askTilt, { once:false });
 
   /* ---------- feedback ---------- */
   function blackout(){
