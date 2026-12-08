@@ -69,10 +69,6 @@
     position:fixed;top:50%;left:50%;
     transform-origin:center;transform:translate(-50%,-50%);
   }
-  /* the sensor stays upright while its housing turns — but only when the
-     camera handed us a frame it did not orient itself */
-  .feed.upright{transform:rotate(-90deg)}
-
   /* ============ the camera ============
      One photograph of the body, scaled to fit. Everything else is positioned
      as a percentage of it, so the parts stay on their painted places. */
@@ -377,24 +373,8 @@
     }
   };
 
-  /* ---------- which way is up ----------
-     The camera hands over a frame lined up with the *interface*, which is not
-     the same thing as the way the phone is being held — lock the screen upright
-     and hold it sideways and the two are a quarter turn apart.
-
-     So rather than guess, work out how much the finder ends up turning the
-     frame, and have the shutter apply exactly that. The eye sees:
-
-         app's own turn (a quarter, when the app is on its side)
-       − the counter-turn on the feed (when the frame came back wide)
-
-     Whatever the finder shows is what gets kept. They cannot drift apart. */
-  function feedCounterTurned(w, h){ return turned && w > h; }
-
-  function syncFeed(){
-    video.classList.toggle("upright", feedCounterTurned(video.videoWidth, video.videoHeight));
-    demoCv.classList.toggle("upright", feedCounterTurned(scene.width, scene.height));
-  }
+  /* The finder is a hole in the body: it shows the camera's own picture,
+     untouched. Nothing here turns, flips or crops it. */
 
   /* ---------- feedback ---------- */
   function blackout(){
@@ -792,7 +772,6 @@
     ready = true;
     video.hidden = true;
     demoCv.hidden = false;
-    syncFeed();
     renderShutter();
     demoFrame();
   }
@@ -849,7 +828,6 @@
       stopDemo();
       clearNotice();
       ready = true;
-      syncFeed();
       renderShutter();
     }).catch(function(err){
       var name = err && err.name || "";
@@ -1247,7 +1225,6 @@
     var el = $("#rot");
     turned = h > w;
     document.documentElement.classList.toggle("rot", turned);
-    syncFeed();
     el.style.width  = (turned ? h : w) + "px";
     el.style.height = (turned ? w : h) + "px";
     el.style.transform = "translate(-50%,-50%)" + (turned ? " rotate(90deg)" : "");
